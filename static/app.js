@@ -22,6 +22,8 @@
   const URL_RE = /https?:\/\/[A-Za-z0-9\-._~:/?#\[\]@!$&'()*+,;=%]+/gi;
   const IS_WECHAT = /MicroMessenger/i.test(navigator.userAgent || "");
   const IS_MOBILE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "") || IS_WECHAT;
+  // WorkBuddy App 内置 WebView 禁止文件下载，需引导到系统浏览器
+  const IN_WORKBUDDY = /workbuddy\.host/i.test(location.hostname) || /WorkBuddy/i.test(navigator.userAgent || "");
 
   let config = null;
   let lastClip = "";
@@ -256,7 +258,9 @@
           ${preview}
           <div class="result-info">
             ${r.notice ? `<div class="notice-box">${esc(r.notice)} <button class="btn btn-sm btn-ghost" id="noticeCfgBtn">去配置</button></div>` : ""}
-            ${IS_MOBILE ? `<div class="mobile-tip">${IS_WECHAT
+            ${IS_MOBILE ? `<div class="mobile-tip">${IN_WORKBUDDY
+              ? "当前在 <b>WorkBuddy 内置浏览器</b>中，禁止直接下载；请点右上角 <b>⋯</b> → <b>在浏览器打开</b>，或在就绪弹窗中复制下载链接到系统浏览器打开"
+              : IS_WECHAT
               ? "微信内不能直接保存视频，请点右上角 <b>⋯</b> → <b>在浏览器打开</b>，再点「保存到手机」"
               : "点「保存到手机」后在弹窗中点下载；若提示「没有下载权限」，请点右上角 <b>⋯</b> → <b>在浏览器打开</b> 或复制下载链接"}</div>` : ""}
             <h3 class="result-title">${esc(title || "视频号作品信息")}</h3>
@@ -403,9 +407,7 @@
               <button class="btn btn-outline full" id="btnCopyPhoneDl" type="button">📋 复制下载链接</button>
             </div>
             <div class="phone-dl-url" id="phoneDlUrl"></div>
-            <div class="mobile-tip" style="margin-top:12px">
-              若提示<b>「没有下载权限」</b>：请点右上角 <b>⋯</b> → <b>在浏览器打开</b> 后再点下载；或复制上方链接，粘贴到系统浏览器 / 下载器打开。下载链接 30 分钟内有效。
-            </div>
+            <div class="mobile-tip" id="phoneDlTip" style="margin-top:12px"></div>
           </div>
         </div>`;
       document.body.appendChild(m);
@@ -418,10 +420,23 @@
       };
       m.addEventListener("click", (e) => { if (e.target === m) m.hidden = true; });
     }
-    $("phoneDlInfo").textContent = `${res.filename}（${res.size_label}）已处理完成，点击下方按钮保存到手机`;
+    $("phoneDlInfo").textContent = `${res.filename}（${res.size_label}）已处理完成`;
     $("phoneDlLink").setAttribute("href", res.download_url);
     $("phoneDlLink").setAttribute("download", res.filename);
     $("phoneDlUrl").textContent = location.origin + res.download_url;
+    if (IN_WORKBUDDY) {
+      $("btnCopyPhoneDl").className = "btn btn-primary full";
+      $("btnCopyPhoneDl").textContent = "📋 复制下载链接（推荐）";
+      $("phoneDlLink").className = "btn btn-outline full";
+      $("phoneDlLink").textContent = "⬇ 直接下载（当前环境可能无权限）";
+      $("phoneDlTip").innerHTML = "当前是在 <b>WorkBuddy 内置浏览器</b>中打开，它禁止直接下载文件，所以才会提示「没有下载权限」。<br>请点右上角 <b>⋯</b> → <b>在浏览器打开</b>，或点上方<b>复制下载链接</b>，粘贴到手机系统浏览器 / 下载器打开即可保存。链接 30 分钟内有效。";
+    } else {
+      $("btnCopyPhoneDl").className = "btn btn-outline full";
+      $("btnCopyPhoneDl").textContent = "📋 复制下载链接";
+      $("phoneDlLink").className = "btn btn-primary full";
+      $("phoneDlLink").textContent = "⬇ 点此下载到手机";
+      $("phoneDlTip").innerHTML = "若提示<b>「没有下载权限」</b>：请点右上角 <b>⋯</b> → <b>在浏览器打开</b> 后再点下载；或复制上方链接，粘贴到系统浏览器 / 下载器打开。下载链接 30 分钟内有效。";
+    }
     m.hidden = false;
   }
 
