@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>解析去水印 · 本地工作台</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-title">解析去水印 <span class="brand-tag">本地工作台</span></div>
+        <div class="brand-sub">链接复制 · 无水印解析 · 本地归档</div>
+      </div>
+    </div>
+    <div class="platform-pills" id="platformPills">
+      <span class="pill" data-p="douyin">抖音</span>
+      <span class="pill" data-p="kuaishou">快手</span>
+      <span class="pill" data-p="weixin">视频号</span>
+      <span class="pill" data-p="xiaohongshu">小红书</span>
+    </div>
+    <div class="top-actions">
+      <span class="status-dot" id="statusDot" title="本地服务状态"></span>
+      <span class="status-text" id="statusText">连接中…</span>
+      <button class="btn btn-ghost" id="btnSettings" type="button">⚙ 引擎设置</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="main-col">
+      <!-- 剪贴板监听条 -->
+      <div class="clipbar">
+        <div class="clipbar-left">
+          <label class="switch">
+            <input type="checkbox" id="clipboardSwitch" />
+            <span class="slider"></span>
+          </label>
+          <div>
+            <div class="clipbar-title">自动监听剪贴板</div>
+            <div class="clipbar-sub" id="clipHint">开启后，在任意 App 复制链接即自动识别并解析</div>
+          </div>
+        </div>
+        <button class="btn btn-sm btn-outline" id="btnReadClip" type="button">读取当前剪贴板</button>
+      </div>
+
+      <!-- 输入区 -->
+      <div class="card input-card">
+        <div class="card-head">
+          <div class="card-title">粘贴分享链接 / 口令 / 批量文本</div>
+          <div class="detected" id="detectedTags"></div>
+        </div>
+        <textarea id="urlInput" rows="4" spellcheck="false"
+          placeholder="粘贴抖音、快手、视频号、小红书分享链接（整段分享文案也可以，自动提取链接）&#10;支持一次粘贴多条链接批量解析…"></textarea>
+        <div class="input-actions">
+          <div class="hint" id="urlCount">等待输入…</div>
+          <div class="btns">
+            <button class="btn btn-ghost" id="btnClear" type="button">清空</button>
+            <button class="btn btn-outline" id="btnBatch" type="button">批量解析</button>
+            <button class="btn btn-primary" id="btnParse" type="button">解析无水印</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 结果区 -->
+      <div id="resultArea">
+        <div class="empty-state" id="emptyState">
+          <div class="empty-icon">
+            <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="4" width="20" height="16" rx="3"/><path d="m10 9 5 3-5 3z"/>
+            </svg>
+          </div>
+          <div class="empty-title">粘贴一条链接，开始解析</div>
+          <div class="empty-desc">自动去除水印，支持在线预览、多画质切换、图集原图与一键保存到本地</div>
+        </div>
+        <div id="resultContent"></div>
+      </div>
+    </section>
+
+    <aside class="side-col">
+      <!-- 下载设置 -->
+      <div class="card side-card">
+        <div class="card-head"><div class="card-title">下载设置</div></div>
+        <label class="row-check">
+          <input type="checkbox" id="autoSaveSwitch" />
+          <span>解析后自动保存到本地目录</span>
+        </label>
+        <div class="field">
+          <label>文件命名模板</label>
+          <input type="text" id="templateInput" placeholder="{platform}_{date}_{author}_{title}" />
+          <div class="field-tip">可用变量：platform / date / time / author / title</div>
+        </div>
+        <div class="field">
+          <label>保存目录</label>
+          <div class="path-box" id="downloadDir">—</div>
+          <button class="btn btn-sm btn-outline full" id="btnOpenDir" type="button">打开保存目录</button>
+        </div>
+      </div>
+
+      <!-- 解析引擎 -->
+      <div class="card side-card">
+        <div class="card-head">
+          <div class="card-title">解析引擎</div>
+          <button class="btn btn-sm btn-ghost" id="btnCheckEngines" type="button">检测</button>
+        </div>
+        <div class="engine-summary" id="engineSummary">加载中…</div>
+        <div class="engine-list" id="engineList"></div>
+        <button class="btn btn-sm btn-outline full" id="btnGotoSettings" type="button">管理引擎 / Cookie / 代理</button>
+      </div>
+
+      <!-- 历史记录 -->
+      <div class="card side-card">
+        <div class="card-head">
+          <div class="card-title">最近解析</div>
+          <button class="btn btn-sm btn-ghost" id="btnRefreshHistory" type="button">刷新</button>
+        </div>
+        <div class="history-list" id="historyList">
+          <div class="muted">暂无记录</div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="footer">
+    仅限解析公开 UGC 内容用于个人学习与素材备份 · 请勿用于侵权、付费内容破解或商业抓取 · 全部数据仅保存在本机
+  </footer>
+
+  <!-- 设置弹窗 -->
+  <div class="modal mask" id="settingsModal" hidden>
+    <div class="modal-panel">
+      <div class="modal-head">
+        <div class="modal-title">工作台设置</div>
+        <button class="btn btn-sm btn-ghost" id="btnCloseSettings" type="button">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="tabs">
+          <button class="tab active" data-tab="engines">解析引擎</button>
+          <button class="tab" data-tab="network">网络与 Cookie</button>
+          <button class="tab" data-tab="general">通用</button>
+        </div>
+
+        <div class="tab-pane" id="tab-engines">
+          <div class="pane-desc">按顺序自动故障转移，可启用/禁用、调整优先级、修改地址或新增自建引擎（如 media-parser、Douyin_TikTok_Download_API）。URL 中用 <code>{url}</code> 代表链接。</div>
+          <div class="engine-edit-list" id="engineEditList"></div>
+          <button class="btn btn-sm btn-outline" id="btnAddEngine" type="button">+ 新增引擎</button>
+        </div>
+
+        <div class="tab-pane" id="tab-network" hidden>
+          <div class="field">
+            <label>本地代理（可选，如 http://127.0.0.1:7890）</label>
+            <input type="text" id="proxyInput" placeholder="留空则直连" />
+          </div>
+          <div class="pane-desc">遇到登录跳转或风控时，可填写对应平台 Cookie（仅保存在本机 config.json）。<br><strong>视频号无水印直链</strong>：登录腾讯元宝网页版（建议闲置小号）→ F12 → Application → Cookies 复制 <code>hy_user</code> 与 <code>hy_token</code>，拼成 <code>hy_user=xxx; hy_token=yyy</code> 填入下方「腾讯元宝 Cookie」。</div>
+          <div id="cookieFields"></div>
+        </div>
+
+        <div class="tab-pane" id="tab-general" hidden>
+          <div class="field">
+            <label>保存目录</label>
+            <input type="text" id="dirInput" placeholder="留空则使用项目 downloads 目录" />
+          </div>
+          <div class="pane-desc">服务监听 127.0.0.1，仅本机可访问。修改端口后需重启工作台。</div>
+          <div class="field">
+            <label>服务端口</label>
+            <input type="number" id="portInput" min="1024" max="65535" />
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-ghost" id="btnCancelSettings" type="button">取消</button>
+        <button class="btn btn-primary" id="btnSaveSettings" type="button">保存设置</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

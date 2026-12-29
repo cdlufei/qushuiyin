@@ -1,0 +1,138 @@
+{
+  "port": 8765,
+  "download_dir": "C:\\Users\\cdfei\\Desktop\\work\\工作台\\解析去水印\\downloads",
+  "auto_save_local": true,
+  "auto_clipboard": false,
+  "filename_template": "{platform}_{date}_{author}_{title}",
+  "proxy": "",
+  "cookies": {
+    "douyin": "",
+    "kuaishou": "",
+    "weixin": "",
+    "xiaohongshu": "",
+    "yuanbao": ""
+  },
+  "engines": [
+    {
+      "id": "native_wechat_channels",
+      "name": "内置 · 视频号原生解析",
+      "platforms": [
+        "weixin"
+      ],
+      "url": "",
+      "enabled": true,
+      "priority": 5
+    },
+    {
+      "id": "bugpk_douyin",
+      "name": "BugPk · 抖音原画",
+      "platforms": [
+        "douyin"
+      ],
+      "url": "https://api.bugpk.com/api/douyin?url={url}",
+      "enabled": true,
+      "priority": 10
+    },
+    {
+      "id": "bugpk_ksjx",
+      "name": "BugPk · 快手聚合",
+      "platforms": [
+        "kuaishou"
+      ],
+      "url": "https://api.bugpk.com/api/ksjx?url={url}",
+      "enabled": true,
+      "priority": 10
+    },
+    {
+      "id": "bugpk_kuaishou",
+      "name": "BugPk · 快手备用",
+      "platforms": [
+        "kuaishou"
+      ],
+      "url": "https://api.bugpk.com/api/kuaishou?url={url}",
+      "enabled": true,
+      "priority": 20
+    },
+    {
+      "id": "bugpk_xhsjx",
+      "name": "BugPk · 小红书聚合",
+      "platforms": [
+        "xiaohongshu"
+      ],
+      "url": "https://api.bugpk.com/api/xhsjx?url={url}",
+      "enabled": true,
+      "priority": 10
+    },
+    {
+      "id": "bugpk_xhs",
+      "name": "BugPk · 小红书备用",
+      "platforms": [
+        "xiaohongshu"
+      ],
+      "url": "https://api.bugpk.com/api/xhs?url={url}",
+      "enabled": true,
+      "priority": 20
+    },
+    {
+      "id": "bugpk_xhsimg",
+      "name": "BugPk · 小红书图文",
+      "platforms": [
+        "xiaohongshu"
+      ],
+      "url": "https://api.bugpk.com/api/xhsimg?url={url}",
+      "enabled": true,
+      "priority": 30
+    },
+    {
+      "id": "bugpk_wxsph",
+      "name": "BugPk · 微信视频号",
+      "platforms": [
+        "weixin"
+      ],
+      "url": "https://api.bugpk.com/api/wxsph?url={url}",
+      "enabled": true,
+      "priority": 10
+    },
+    {
+      "id": "bugpk_svparse",
+      "name": "BugPk · 聚合2",
+      "platforms": [
+        "douyin",
+        "xiaohongshu"
+      ],
+      "url": "https://api.bugpk.com/api/svparse?url={url}",
+      "enabled": true,
+      "priority": 40
+    },
+    {
+      "id": "bugpk_short_videos",
+      "name": "BugPk · 20+平台通用聚合",
+      "platforms": [
+        "*"
+      ],
+      "url": "https://api.bugpk.com/api/short_videos?url={url}",
+      "enabled": true,
+      "priority": 50
+    },
+    {
+      "id": "self_media_parser",
+      "name": "自建 media-parser（可选）",
+      "platforms": [
+        "*"
+      ],
+      "url": "http://127.0.0.1:8051/api/v1/parse?url={url}",
+      "enabled": false,
+      "priority": 5
+    },
+    {
+      "id": "local_native",
+      "name": "内置本地原生解析",
+      "platforms": [
+        "*"
+      ],
+      "url": "",
+      "enabled": true,
+      "priority": 90
+    }
+  ]
+}
