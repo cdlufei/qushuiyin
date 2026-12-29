@@ -20,6 +20,7 @@ import mimetypes
 import os
 import random
 import re
+import secrets
 import sqlite3
 import sys
 import threading
@@ -39,6 +40,11 @@ CONFIG_PATH = DATA_DIR / "config.json"
 DB_PATH = DATA_DIR / "history.db"
 DATA_DIR.mkdir(exist_ok=True)
 STATIC_DIR.mkdir(exist_ok=True)
+
+# 手机端下载令牌：服务端先落盘（补齐防盗链头），再以标准附件响应下发给手机
+# 避免手机浏览器/微信内置浏览器直连 CDN 流式转发时中断或无反应
+DOWNLOAD_TOKENS = {}
+TOKEN_LOCK = threading.Lock()
 
 DESKTOP_UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -892,6 +898,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/proxy":
             return self.handle_proxy(qs)
 
+        if path == "/api/fetch_file":
+            return self.handle_fetch_file(qs)
+
         if path == "/api/open_folder":
             target = (qs.get("path") or [""])[0]
             return self.handle_open_folder(target)
@@ -953,6 +962,9 @@ class Handler(BaseHTTPRequestHandler):
 
             if path == "/api/download":
                 return self.handle_download(body)
+
+            if path == "/api/prepare_download":
+                return self.handle_prepare_download(body)
 
             if path == "/api/download_images":
                 return self.handle_download_images(body)
@@ -1019,13 +1031,12 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 pass
 
-    def handle_download(self, body):
-        """把单个视频/封面/音频保存到本机目录。"""
+    def save_media_to_disk(self, body):
+        """把单个视频/封面/音频流式保存到服务端目录，返回 (路径, 大小, 错误)。"""
         url = (body.get("url") or "").strip()
         platform = body.get("platform") or detect_platform(url)
         if not url.startswith(("http://", "https://")):
-            return self.send_json({"ok": False, "error": "无效下载地址"})
-        save_local = body.get("save_local", CONFIG.get("auto_save_local", True))
+            return None, 0, "无效下载地址"
         hid = body.get("history_id")
         kind = body.get("kind") or "video"
         ext = body.get("ext") or ("jpg" if kind == "cover" else ("mp3" if kind == "music" else "mp4"))
@@ -1042,17 +1053,95 @@ class Handler(BaseHTTPRequestHandler):
         try:
             size = stream_save(url, dest, platform)
         except Exception as e:
-            return self.send_json({"ok": False, "error": f"保存失败: {e}"})
+            return None, 0, f"保存失败: {e}"
         if hid:
             try:
                 db_mark_downloaded(int(hid), str(dest))
             except Exception:
                 pass
+        return dest, size, None
+
+    def handle_download(self, body):
+        """把单个视频/封面/音频保存到服务端本机目录。"""
+        dest, size, err = self.save_media_to_disk(body)
+        if err:
+            return self.send_json({"ok": False, "error": err})
         return self.send_json({
             "ok": True, "path": str(dest), "filename": dest.name,
             "size": size, "size_label": format_size(size),
             "folder": str(dest.parent),
         })
+
+    def handle_prepare_download(self, body):
+        """手机端专用：服务端先落盘，再签发一次性附件下载地址。"""
+        dest, size, err = self.save_media_to_disk(body)
+        if err:
+            return self.send_json({"ok": False, "error": err})
+        token = secrets.token_urlsafe(18)
+        now = time.time()
+        with TOKEN_LOCK:
+            for k, v in list(DOWNLOAD_TOKENS.items()):
+                if v["expire"] < now:
+                    DOWNLOAD_TOKENS.pop(k, None)
+            DOWNLOAD_TOKENS[token] = {"path": dest, "expire": now + 1800}
+        return self.send_json({
+            "ok": True, "filename": dest.name, "size": size,
+            "size_label": format_size(size),
+            "download_url": f"/api/fetch_file?token={token}",
+        })
+
+    def handle_fetch_file(self, qs):
+        """以标准附件响应把服务端文件下发给手机，支持 Range 断点续传。"""
+        token = (qs.get("token") or [""])[0]
+        with TOKEN_LOCK:
+            item = DOWNLOAD_TOKENS.get(token)
+            if not item:
+                return self.send_json({"ok": False, "error": "下载链接已失效，请重新点击保存"}, 404)
+            if time.time() > item["expire"]:
+                DOWNLOAD_TOKENS.pop(token, None)
+                return self.send_json({"ok": False, "error": "下载链接已过期，请重新点击保存"}, 410)
+            dest = item["path"]
+        if not dest.is_file():
+            return self.send_json({"ok": False, "error": "文件不存在"}, 404)
+        size = dest.stat().st_size
+        # 手机浏览器对 application/octet-stream + attachment 的下载兼容性最好
+        ascii_name = re.sub(r"[^A-Za-z0-9._-]", "_", dest.name)[:80] or "media" + dest.suffix
+        disp = f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{urllib.parse.quote(dest.name)}"
+        start, end, status = 0, size - 1, 200
+        rng = self.headers.get("Range")
+        if rng:
+            m = re.match(r"bytes=(\d+)-(\d*)", rng.strip())
+            if m:
+                start = int(m.group(1))
+                end = min(int(m.group(2)), size - 1) if m.group(2) else size - 1
+                if start >= size or start > end:
+                    self.send_response(416)
+                    self.send_header("Content-Range", f"bytes */{size}")
+                    self.end_headers()
+                    return
+                status = 206
+        length = end - start + 1
+        self.send_response(status)
+        self.send_header("Content-Type", "application/octet-stream")
+        self.send_header("Content-Length", str(length))
+        self.send_header("Content-Disposition", disp)
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Cache-Control", "no-store")
+        if status == 206:
+            self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+        self.end_headers()
+        try:
+            with open(dest, "rb") as f:
+                f.seek(start)
+                left = length
+                while left > 0:
+                    chunk = f.read(min(65536, left))
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+                    left -= len(chunk)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
 
     def handle_download_images(self, body):
         """批量下载图集到本机目录。"""

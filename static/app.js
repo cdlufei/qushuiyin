@@ -20,6 +20,8 @@
     ["youtube", ["youtube.com", "youtu.be"]]
   ];
   const URL_RE = /https?:\/\/[A-Za-z0-9\-._~:/?#\[\]@!$&'()*+,;=%]+/gi;
+  const IS_WECHAT = /MicroMessenger/i.test(navigator.userAgent || "");
+  const IS_MOBILE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "") || IS_WECHAT;
 
   let config = null;
   let lastClip = "";
@@ -227,11 +229,15 @@
 
     const actions = [];
     if (v) {
-      actions.push(`<button class="btn btn-primary" id="btnSaveVideo">⬇ 保存到本地</button>`);
-      actions.push(`<a class="btn btn-outline" href="${esc(proxyUrl(v.url, p, true, title + ".mp4"))}">浏览器下载</a>`);
+      if (IS_MOBILE) {
+        actions.push(`<button class="btn btn-primary" id="btnSaveVideo">⬇ 保存到手机</button>`);
+      } else {
+        actions.push(`<button class="btn btn-primary" id="btnSaveVideo">⬇ 保存到本地</button>`);
+        actions.push(`<a class="btn btn-outline" href="${esc(proxyUrl(v.url, p, true, title + ".mp4"))}">浏览器下载</a>`);
+      }
     }
-    if (r.cover) actions.push(`<button class="btn btn-outline" id="btnSaveCover">下载封面</button>`);
-    if (r.music && r.music.url) actions.push(`<button class="btn btn-outline" id="btnSaveMusic">下载背景音乐</button>`);
+    if (r.cover) actions.push(`<button class="btn btn-outline" id="btnSaveCover">${IS_MOBILE ? "保存封面" : "下载封面"}</button>`);
+    if (r.music && r.music.url) actions.push(`<button class="btn btn-outline" id="btnSaveMusic">${IS_MOBILE ? "保存音乐" : "下载背景音乐"}</button>`);
     if (images.length > 1) actions.push(`<button class="btn btn-outline" id="btnSaveGallery">下载全部图集</button>`);
     actions.push(`<button class="btn btn-ghost" id="btnCopyDirect">复制直链</button>`);
     actions.push(`<button class="btn btn-ghost" id="btnReParse">重新解析</button>`);
@@ -250,6 +256,9 @@
           ${preview}
           <div class="result-info">
             ${r.notice ? `<div class="notice-box">${esc(r.notice)} <button class="btn btn-sm btn-ghost" id="noticeCfgBtn">去配置</button></div>` : ""}
+            ${IS_MOBILE ? `<div class="mobile-tip">${IS_WECHAT
+              ? "微信内不能直接保存视频，请点右上角 <b>⋯</b> → <b>在浏览器打开</b>，再点「保存到手机」"
+              : "点「保存到手机」即可下载到本机；若浏览器未弹出保存，请点右上角用系统浏览器打开"}</div>` : ""}
             <h3 class="result-title">${esc(title || "视频号作品信息")}</h3>
             ${r.desc && r.desc !== title ? `<p class="result-desc">${esc(r.desc)}</p>` : ""}
             <div class="kv-row">
@@ -272,16 +281,21 @@
       };
     });
 
-    if ($("btnSaveVideo")) $("btnSaveVideo").onclick = () => downloadMedia({
-      url: v.url, platform: p, title, author: r.author,
-      history_id: item.history_id, kind: "video", ext: "mp4"
-    });
-    if ($("btnSaveCover")) $("btnSaveCover").onclick = () => downloadMedia({
-      url: r.cover, platform: p, title, author: r.author, kind: "cover", ext: "jpg"
-    });
-    if ($("btnSaveMusic")) $("btnSaveMusic").onclick = () => downloadMedia({
-      url: r.music.url, platform: p, title, author: r.author, kind: "music", ext: "mp3"
-    });
+    if ($("btnSaveVideo")) $("btnSaveVideo").onclick = (e) => {
+      const opt = {
+        url: v.url, platform: p, title, author: r.author,
+        history_id: item.history_id, kind: "video", ext: "mp4"
+      };
+      IS_MOBILE ? saveToPhone(opt, e.currentTarget) : downloadMedia(opt);
+    };
+    if ($("btnSaveCover")) $("btnSaveCover").onclick = (e) => {
+      const opt = { url: r.cover, platform: p, title, author: r.author, kind: "cover", ext: "jpg" };
+      IS_MOBILE ? saveToPhone(opt, e.currentTarget) : downloadMedia(opt);
+    };
+    if ($("btnSaveMusic")) $("btnSaveMusic").onclick = (e) => {
+      const opt = { url: r.music.url, platform: p, title, author: r.author, kind: "music", ext: "mp3" };
+      IS_MOBILE ? saveToPhone(opt, e.currentTarget) : downloadMedia(opt);
+    };
     if ($("btnSaveGallery")) $("btnSaveGallery").onclick = () => downloadImages({
       urls: images, platform: p, title, history_id: item.history_id
     });
@@ -311,7 +325,7 @@
         </div>
         <div class="batch-url">${esc(x.raw_url || "")}</div>
         ${x.ok ? `<div class="batch-actions">
-          ${v ? `<button class="btn btn-sm btn-primary" data-act="save" data-i="${idx}">⬇ 保存到本地</button>` : ""}
+          ${v ? `<button class="btn btn-sm btn-primary" data-act="save" data-i="${idx}">⬇ ${IS_MOBILE ? "保存到手机" : "保存到本地"}</button>` : ""}
           ${r && r.images && r.images.length ? `<button class="btn btn-sm btn-outline" data-act="gallery" data-i="${idx}">下载图集</button>` : ""}
           <button class="btn btn-sm btn-ghost" data-act="view" data-i="${idx}">查看预览</button>
         </div>` : `<div class="error-list">${(x.errors || []).slice(0, 2).map((e) => esc(e.engine + ": " + e.error)).join("") || esc(x.error || "未知错误")}</div>`}
@@ -321,10 +335,13 @@
     document.querySelectorAll("[data-act]").forEach((btn) => {
       const item = items[Number(btn.dataset.i)];
       const r = item.result;
-      if (btn.dataset.act === "save") btn.onclick = () => downloadMedia({
-        url: r.videos[0].url, platform: item.platform, title: r.title, author: r.author,
-        history_id: item.history_id, kind: "video", ext: "mp4"
-      });
+      if (btn.dataset.act === "save") btn.onclick = (e) => {
+        const opt = {
+          url: r.videos[0].url, platform: item.platform, title: r.title, author: r.author,
+          history_id: item.history_id, kind: "video", ext: "mp4"
+        };
+        IS_MOBILE ? saveToPhone(opt, e.currentTarget) : downloadMedia(opt);
+      };
       if (btn.dataset.act === "gallery") btn.onclick = () => downloadImages({
         urls: r.images, platform: item.platform, title: r.title, history_id: item.history_id
       });
@@ -348,7 +365,55 @@
     }
   }
 
+  async function saveToPhone(opt, btn) {
+    const old = btn ? btn.textContent : "";
+    if (btn) { btn.disabled = true; btn.textContent = "准备文件…"; }
+    try {
+      const res = await api("/api/prepare_download", opt);
+      if (!res.ok) { toast(res.error || "准备失败", "error"); return; }
+      // 服务端落盘后以标准附件响应下发，兼容移动端浏览器与 Range 续传
+      const a = document.createElement("a");
+      a.href = res.download_url;
+      a.download = res.filename;
+      a.rel = "noopener";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      let manual = $("manualDownloadLink");
+      if (!manual) {
+        manual = document.createElement("a");
+        manual.id = "manualDownloadLink";
+        manual.className = "btn btn-sm btn-outline";
+        manual.textContent = "点此手动下载";
+        const row = document.querySelector("#resultContent .action-row") ||
+                    document.querySelector("#resultContent .batch-actions");
+        if (row) row.appendChild(manual);
+      }
+      if (manual) manual.href = res.download_url;
+      toast(`已开始下载：${res.filename}（${res.size_label}）`, "success");
+      loadHistory();
+    } catch (e) {
+      toast("下载失败：" + e.message, "error");
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = old; }
+    }
+  }
+
   async function downloadImages(opt) {
+    if (IS_MOBILE) {
+      opt.urls.forEach((u, i) => {
+        setTimeout(() => {
+          const a = document.createElement("a");
+          a.href = proxyUrl(u, opt.platform, true, `image_${i + 1}.jpg`);
+          a.download = `image_${i + 1}.jpg`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+        }, i * 250);
+      });
+      toast(`已触发 ${opt.urls.length} 张图片下载`, "success");
+      return;
+    }
     try {
       const res = await api("/api/download_images", opt);
       if (!res.ok) { toast(res.error || "图集保存失败", "error"); return; }
