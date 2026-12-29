@@ -207,6 +207,13 @@ textarea:focus { border-color: var(--primary); background: #fff; box-shadow: 0 0
   font-size: 12px; line-height: 1.6; color: #1e40af;
   background: var(--primary-soft); border: 1px solid #dbeafe; border-radius: 9px; padding: 9px 12px;
 }
+.phone-dl-panel { width: min(440px, 100%); }
+.phone-dl-actions { display: flex; flex-direction: column; gap: 9px; }
+.phone-dl-url {
+  margin-top: 12px; font-size: 11px; color: var(--text-3); word-break: break-all;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px;
+  user-select: all; -webkit-user-select: all;
+}
 
 /* 图集 */
 .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; margin-top: 8px; }

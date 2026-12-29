@@ -258,7 +258,7 @@
             ${r.notice ? `<div class="notice-box">${esc(r.notice)} <button class="btn btn-sm btn-ghost" id="noticeCfgBtn">去配置</button></div>` : ""}
             ${IS_MOBILE ? `<div class="mobile-tip">${IS_WECHAT
               ? "微信内不能直接保存视频，请点右上角 <b>⋯</b> → <b>在浏览器打开</b>，再点「保存到手机」"
-              : "点「保存到手机」即可下载到本机；若浏览器未弹出保存，请点右上角用系统浏览器打开"}</div>` : ""}
+              : "点「保存到手机」后在弹窗中点下载；若提示「没有下载权限」，请点右上角 <b>⋯</b> → <b>在浏览器打开</b> 或复制下载链接"}</div>` : ""}
             <h3 class="result-title">${esc(title || "视频号作品信息")}</h3>
             ${r.desc && r.desc !== title ? `<p class="result-desc">${esc(r.desc)}</p>` : ""}
             <div class="kv-row">
@@ -300,7 +300,7 @@
       urls: images, platform: p, title, history_id: item.history_id
     });
     if ($("btnCopyDirect")) $("btnCopyDirect").onclick = () => {
-      navigator.clipboard.writeText(v ? v.url : (images[0] || r.cover || ""))
+      copyText(v ? v.url : (images[0] || r.cover || ""))
         .then(() => toast("无水印直链已复制", "success"))
         .catch(() => toast("复制失败，请手动复制", "error"));
     };
@@ -365,32 +365,74 @@
     }
   }
 
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text);
+    }
+    // 局域网 http 下 navigator.clipboard 不可用，回退到 execCommand
+    return new Promise((resolve, reject) => {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0;";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy") ? resolve() : reject(new Error("copy failed"));
+      } catch (e) { reject(e); }
+      ta.remove();
+    });
+  }
+
+  function showPhoneDownloadPanel(res) {
+    let m = $("phoneDownloadModal");
+    if (!m) {
+      m = document.createElement("div");
+      m.className = "modal mask";
+      m.id = "phoneDownloadModal";
+      m.hidden = true;
+      m.innerHTML = `
+        <div class="modal-panel phone-dl-panel">
+          <div class="modal-head">
+            <div class="modal-title">视频已就绪</div>
+            <button class="btn btn-sm btn-ghost" id="btnClosePhoneDl" type="button">✕</button>
+          </div>
+          <div class="modal-body">
+            <div class="pane-desc" id="phoneDlInfo"></div>
+            <div class="phone-dl-actions">
+              <a class="btn btn-primary full" id="phoneDlLink" href="#">⬇ 点此下载到手机</a>
+              <button class="btn btn-outline full" id="btnCopyPhoneDl" type="button">📋 复制下载链接</button>
+            </div>
+            <div class="phone-dl-url" id="phoneDlUrl"></div>
+            <div class="mobile-tip" style="margin-top:12px">
+              若提示<b>「没有下载权限」</b>：请点右上角 <b>⋯</b> → <b>在浏览器打开</b> 后再点下载；或复制上方链接，粘贴到系统浏览器 / 下载器打开。下载链接 30 分钟内有效。
+            </div>
+          </div>
+        </div>`;
+      document.body.appendChild(m);
+      $("btnClosePhoneDl").onclick = () => { m.hidden = true; };
+      $("btnCopyPhoneDl").onclick = () => {
+        const full = location.origin + $("phoneDlLink").getAttribute("href");
+        copyText(full)
+          .then(() => toast("下载链接已复制，粘贴到浏览器打开即可保存", "success"))
+          .catch(() => toast("复制失败，请长按上方链接手动复制", "error"));
+      };
+      m.addEventListener("click", (e) => { if (e.target === m) m.hidden = true; });
+    }
+    $("phoneDlInfo").textContent = `${res.filename}（${res.size_label}）已处理完成，点击下方按钮保存到手机`;
+    $("phoneDlLink").setAttribute("href", res.download_url);
+    $("phoneDlLink").setAttribute("download", res.filename);
+    $("phoneDlUrl").textContent = location.origin + res.download_url;
+    m.hidden = false;
+  }
+
   async function saveToPhone(opt, btn) {
     const old = btn ? btn.textContent : "";
     if (btn) { btn.disabled = true; btn.textContent = "准备文件…"; }
     try {
       const res = await api("/api/prepare_download", opt);
       if (!res.ok) { toast(res.error || "准备失败", "error"); return; }
-      // 服务端落盘后以标准附件响应下发，兼容移动端浏览器与 Range 续传
-      const a = document.createElement("a");
-      a.href = res.download_url;
-      a.download = res.filename;
-      a.rel = "noopener";
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      let manual = $("manualDownloadLink");
-      if (!manual) {
-        manual = document.createElement("a");
-        manual.id = "manualDownloadLink";
-        manual.className = "btn btn-sm btn-outline";
-        manual.textContent = "点此手动下载";
-        const row = document.querySelector("#resultContent .action-row") ||
-                    document.querySelector("#resultContent .batch-actions");
-        if (row) row.appendChild(manual);
-      }
-      if (manual) manual.href = res.download_url;
-      toast(`已开始下载：${res.filename}（${res.size_label}）`, "success");
+      // 不自动触发下载：由用户手势点击面板按钮，避免 WebView 拦截并误报「已开始下载」
+      showPhoneDownloadPanel(res);
       loadHistory();
     } catch (e) {
       toast("下载失败：" + e.message, "error");
