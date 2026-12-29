@@ -219,6 +219,21 @@ textarea:focus { border-color: var(--primary); background: #fff; box-shadow: 0 0
 .batch-actions { display: flex; gap: 7px; flex-wrap: wrap; }
 
 /* 侧栏 */
+.qr-card {
+  text-align: center;
+  padding: 18px 16px 16px;
+  background: linear-gradient(180deg, #f0f6ff 0%, var(--surface) 68%);
+  border-color: #dbe7ff;
+}
+.qr-link { display: inline-block; line-height: 0; border-radius: 12px; transition: .15s ease; }
+.qr-link:hover { transform: translateY(-2px); }
+.qr-img {
+  width: 152px; height: 152px; object-fit: contain; display: block;
+  background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 6px;
+  box-shadow: 0 4px 14px rgba(37, 99, 235, .10);
+}
+.qr-title { font-size: 14px; font-weight: 700; color: var(--text); margin-top: 11px; }
+.qr-sub { font-size: 12px; color: var(--primary); font-weight: 600; margin-top: 2px; }
 .field { margin-top: 12px; }
 .field label { display: block; font-size: 12px; font-weight: 600; color: var(--text-2); margin-bottom: 5px; }
 .field input { width: 100%; padding: 8px 10px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface-2); outline: none; font-size: 12px; }
